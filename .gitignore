@@ -1,0 +1,27 @@
+.vscode/
+
+# Игнорируем виртуальные окружения
+venv/
+env/
+.env
+
+# Игнорируем системные файлы Python и кэш
+__pycache__/
+*.py[cod]
+*$py.class
+.ipynb_checkpoints/
+
+# Игнорируем тяжелые данные! (КРИТИЧЕСКИ ВАЖНО)
+data/
+unpacked_images/
+dataset_download/
+*.zip
+
+# Игнорируем веса моделей (сохранения)
+*.pth
+*.pt
+*.weights
+
+# Игнорируем логи DataSphere
+.logs_*/
+.diagnostics_*/

@@ -1,0 +1,17 @@
+cmd: python test_cloud.py
+cwd: c:\Users\user\Desktop\ai-image-detection
+env:
+  python:
+    type: auto
+    pip:
+      no-deps: false
+name: New configuration
+cloud-instance-type: c1.4
+project-id: "bt1o9gqvemkq4l2muqe8"
+datasets:
+  - "bt113nvd2hqp3e9b2hpk"
+excludes:
+  - "data/"
+  - ".git/"
+  - "venv/"
+  - "__pycache__/"
