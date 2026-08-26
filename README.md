@@ -1,123 +1,115 @@
-[🇬🇧 English](#english) | [🇷🇺 Русский](#русский)
+[English](#english) | [Русский](#русский)
 
 ---
 
-# <a id="english"></a>Real vs AI Image Classifier
+# <a id="english"></a>Real vs AI Image Detector
 
-This project features a Convolutional Neural Network (CNN) built on **PyTorch**, trained to classify images into two categories: real photographs and AI-generated artwork.
+A PyTorch image classifier for detecting AI-generated images, with an emphasis on generalization to previously unseen data sources.
 
-## Project Overview
+## Why source-aware evaluation matters
 
-- **Architecture:** Transfer Learning using a pre-trained `ResNet18` backbone.
-- **Dataset:** 120,000 images in total. The model automatically balances the classes (50/50) during initialization to prevent bias toward the larger class.
-- **Development Environment:** Yandex DataSphere / Local PC with CUDA support.
+A random image-level split produced excellent test metrics but did not reflect real-world performance: images from different datasets have distinct compression, resolution, and preprocessing artifacts. To measure this domain shift, the current pipeline keeps complete data sources in separate train, validation, and test splits.
 
-## Project Structure
+The dataset contains approximately 146,000 images collected from multiple sources. The primary cross-source validation set is the fully unseen `AI-face-detection-Dataset`; the `test` source is used only for the final evaluation.
 
-- `prepare_data.py` — Handles automated dataset download and extraction via Yandex Disk API.
-- `dataset.py` — Contains the `RealVsAiDataset` class (inherits from `torch.utils.data.Dataset`) for image loading, class balancing, and preprocessing.
-- `train.py` — The core training pipeline utilizing the Adam optimizer and CrossEntropy loss.
-- `predict.py` — A CLI script for inference (testing user-provided images directly from the terminal).
+## Training pipeline
 
-## Installation & Usage
+- ImageNet-pretrained ResNet18 with a two-class classification head.
+- Two-stage transfer learning: classifier-head training followed by full fine-tuning.
+- Source/class-balanced sampling to prevent the largest dataset from dominating batches.
+- Domain-randomization with crop, color, blur, noise, JPEG compression, and rescaling augmentations.
+- ImageNet normalization and mixed-precision CUDA training.
+- Perceptual-hash audit for duplicate and cross-split leakage detection.
+- Early stopping and checkpoint selection by cross-source validation ROC-AUC.
+- Validation-only decision-threshold calibration using Youden's J statistic.
+- Per-source diagnostics, probability distributions, confident-error visualization, and optional leave-one-source-out evaluation.
 
-**1. Clone the repository and install dependencies:**
+## Results
+
+The metrics below are from the source-aware experiment with seed `42`. The decision threshold (`0.1737`) was selected only on validation.
+
+| Split | Images | Accuracy | Balanced accuracy | ROC-AUC | PR-AUC | AI F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Unseen-source validation | 3,203 | 0.7790 | 0.7834 | 0.8583 | 0.7480 | 0.6922 |
+| Final test | 20,000 | 0.9311 | 0.9311 | 0.9916 | 0.9914 | 0.9349 |
+
+On cross-source validation, ROC-AUC improved from `0.1991` in the original baseline to `0.8583`. The remaining gap between validation and test demonstrates that source-domain generalization is still the harder problem.
+
+## Repository structure
+
+- `notebooks/train.ipynb` - recommended source-aware training, evaluation, diagnostics, and inference pipeline.
+- `prepare_data.py` - dataset download and extraction through the Yandex Disk API.
+- `dataset.py`, `train.py`, `predict.py` - lightweight original baseline scripts kept for comparison.
+- `datasphere-project.yaml` - Yandex DataSphere project configuration.
+
+## Running the experiment
+
+The notebook is designed for Kaggle, Yandex DataSphere, or a local CUDA environment. Kaggle already provides the main scientific Python dependencies.
 
 ```bash
-git clone <your-repository-link>
-cd <project-folder-name>
+git clone https://github.com/emergreq/ai-image-detector.git
+cd ai-image-detector
 pip install -r requirements.txt
+jupyter notebook notebooks/train.ipynb
 ```
 
-**2. Download and prepare the dataset:**
-The script will automatically fetch the 1.18 GB dataset archive via the API and extract it into the correct directory structure:
+Run all notebook cells in order. The default configuration performs the main source-aware experiment. Leave-one-source-out training is implemented but disabled by default because it trains several additional models; enable it with `RUN_LOSO = True`.
 
-```bash
-python prepare_data.py
-```
-
-**3. Run the training pipeline (Optional):**
-It is highly recommended to use a GPU (CUDA) for training. The trained model weights will be automatically saved as `real_vs_ai_model.pth`:
-
-```bash
-python train.py
-```
-
-** Fast Track: Use the Pre-trained Model**
-If you want to skip the training process and see the model in action immediately, you can download the ready-to-use weights:
-
-1. Download `real_vs_ai_model.pth` directly from [Yandex Disk](https://disk.yandex.ru/d/NqtbqYHHL9QC4g).
-2. Place the downloaded `.pth` file in the root directory of this project.
-3. Proceed directly to Step 4.
-
-**4. Test an image (Inference):**
-Place any test image in the project root folder and run the following command in your terminal:
-
-```bash
-python predict.py test_image.jpg
-```
-
-## Notes
-
-Dataset folders (`unpacked_images/`, `dataset_download/`) and heavy model weight files (`.pth`) are excluded from this repository via `.gitignore` following industry best practices.
+Generated datasets, model weights, pHash caches, and training outputs are excluded from Git.
 
 ---
 
-# <a id="русский"></a>Real vs AI Image Classifier
+# <a id="русский"></a>Детектор AI-изображений
 
-Этот проект представляет собой сверточную нейросеть на базе **PyTorch**, обученную классифицировать изображения на два класса: настоящие фотографии и изображения, сгенерированные искусственным интеллектом.
+Классификатор изображений на PyTorch для распознавания AI-генерации с акцентом на обобщение на ранее невидимые источники данных.
 
-## О проекте
+## Зачем нужна проверка по источникам
 
-- **Архитектура:** Transfer Learning на базе предобученной `ResNet18`.
-- **Датасет:** 120 000 изображений. Модель автоматически балансирует классы (50/50), чтобы избежать переобучения на доминирующий класс.
-- **Среда разработки:** Yandex DataSphere / локальный ПК с поддержкой CUDA.
+Случайное разделение отдельных изображений давало отличные метрики на test, но плохо отражало реальную работу модели: разные датасеты отличаются сжатием, разрешением и preprocessing-артефактами. Поэтому текущий pipeline целиком разделяет источники между train, validation и test.
 
-## Структура проекта
+Датасет содержит около 146 000 изображений из нескольких источников. Основной cross-source validation полностью состоит из невиданного `AI-face-detection-Dataset`, а источник `test` используется только для финальной оценки.
 
-- `prepare_data.py` — автоматическое скачивание и распаковка датасетов через API Yandex Disk.
-- `dataset.py` — класс `RealVsAiDataset` (наследуется от `torch.utils.data.Dataset`) для загрузки, балансировки и трансформации изображений.
-- `train.py` — полный цикл обучения модели с использованием оптимизатора Adam и функции потерь CrossEntropy.
-- `predict.py` — скрипт для инференса (проверки пользовательских изображений через консоль).
+## Pipeline обучения
 
-## Установка и запуск
+- Предобученный на ImageNet ResNet18 с классификационной головой на два класса.
+- Двухэтапный transfer learning: обучение classifier head, затем fine-tuning всей сети.
+- Балансировка sampler одновременно по источнику и классу.
+- Domain-randomization: crop, изменение цвета, blur, noise, JPEG-сжатие и масштабирование.
+- ImageNet-нормализация и mixed-precision обучение на CUDA.
+- Проверка perceptual hash для поиска дубликатов и пересечений между split.
+- Early stopping и выбор checkpoint по ROC-AUC на cross-source validation.
+- Калибровка decision threshold только на validation методом Youden J.
+- Метрики по каждому источнику, распределения вероятностей, визуализация уверенных ошибок и опциональный leave-one-source-out эксперимент.
 
-**1. Клонируйте репозиторий и установите зависимости:**
+## Результаты
+
+Метрики получены в source-aware эксперименте с seed `42`. Порог (`0.1737`) был выбран только на validation.
+
+| Split | Изображения | Accuracy | Balanced accuracy | ROC-AUC | PR-AUC | AI F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Validation на невиданном источнике | 3 203 | 0.7790 | 0.7834 | 0.8583 | 0.7480 | 0.6922 |
+| Финальный test | 20 000 | 0.9311 | 0.9311 | 0.9916 | 0.9914 | 0.9349 |
+
+На cross-source validation ROC-AUC вырос с `0.1991` у исходного baseline до `0.8583`. Сохраняющийся разрыв между validation и test показывает, что обобщение между источниками остаётся более сложной задачей.
+
+## Структура репозитория
+
+- `notebooks/train.ipynb` - основной source-aware pipeline обучения, оценки, диагностики и инференса.
+- `prepare_data.py` - скачивание и распаковка данных через API Яндекс.Диска.
+- `dataset.py`, `train.py`, `predict.py` - облегчённые исходные baseline-скрипты, сохранённые для сравнения.
+- `datasphere-project.yaml` - конфигурация проекта Yandex DataSphere.
+
+## Запуск эксперимента
+
+Ноутбук рассчитан на Kaggle, Yandex DataSphere или локальную CUDA-среду. В Kaggle основные библиотеки для анализа данных уже установлены.
 
 ```bash
-git clone <ссылка-на-ваш-репозиторий>
-cd <название-папки>
+git clone https://github.com/emergreq/ai-image-detector.git
+cd ai-image-detector
 pip install -r requirements.txt
+jupyter notebook notebooks/train.ipynb
 ```
 
-**2. Загрузите данные:**
-Скрипт автоматически скачает 1.18 ГБ данных и распакует их в нужную структуру.
+Запускайте ячейки ноутбука последовательно. Конфигурация по умолчанию выполняет основной source-aware эксперимент. Leave-one-source-out реализован, но выключен по умолчанию, поскольку обучает несколько дополнительных моделей; для запуска установите `RUN_LOSO = True`.
 
-```bash
-python prepare_data.py
-```
-
-**3. Запустите обучение (по желанию):**
-Для обучения настоятельно рекомендуется использовать GPU (CUDA). Веса обученной модели автоматически сохранятся в файл `real_vs_ai_model.pth`.
-
-```bash
-python train.py
-```
-
-** Быстрый старт: Готовая модель**
-Если вы не хотите тратить время на обучение и хотите сразу проверить нейросеть в деле, вы можете использовать готовые веса:
-
-1. Скачайте файл `real_vs_ai_model.pth` напрямую с [Яндекс.Диска](https://disk.yandex.ru/d/NqtbqYHHL9QC4g).
-2. Положите скачанный файл `.pth` в главную папку этого проекта.
-3. Переходите сразу к Шагу 4.
-
-**4. Проверьте любую картинку (Инференс):**
-Положите тестовую картинку в папку с проектом и выполните команду в терминале:
-
-```bash
-python predict.py test_image.jpg
-```
-
-## Заметки
-
-Файлы с датасетами (`unpacked_images/`) и тяжелые веса модели (`.pth`) не загружаются в этот репозиторий, так как добавлены в `.gitignore` согласно лучшим практикам разработки.
+Датасеты, веса модели, pHash-кэш и результаты обучения исключены из Git.
